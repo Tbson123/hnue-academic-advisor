@@ -1,0 +1,51 @@
+{
+  "source": {
+    "id": "S2",
+    "title": "Quy định về môn chung ngoại ngữ (6TC)",
+    "paragraphs": [
+      {
+        "id": "P1",
+        "text": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm c"
+      },
+      {
+        "id": "P2",
+        "text": "1. Đối với sinh viên toàn trường, trừ SV hệ K"
+      },
+      {
+        "id": "P3",
+        "text": "a) SV được tự chọn học 01 trong 03 ngoại ngữ: Tiếng Anh, Tiếng Pháp, Tiếng Trung.\nMột số quy định riêng:\n- SV hệ CLC bắt buộc phải học ngoại ngữ là Tiếng Anh.\n- SV khoa Tiếng Anh tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Trung.\n- SV khoa Tiếng Pháp tự chọn 01 trong 02 ngoại ngữ: Tiếng Anh, Tiếng Trung.\n- SV bộ môn Tiếng Trung tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Anh."
+      },
+      {
+        "id": "P4",
+        "text": "c) Riêng môn Tiếng Anh có phân chia lớp theo trình độ A1 hoặc A2 theo Khung năng lực ngoại ngữ 6 bậc dành cho Việt Nam. Như vậy, có 04 học phần:\nTiếng Anh 1 – A1, Tiếng Anh 1 – A2, Tiếng Anh 2 – A1, Tiếng Anh 2 – A2. Nếu chọn môn chung ngoại ngữ là tiếng Anh thì SV chỉ có 02 cặp lựa chọn:\n- Lựa chọn A1: Tiếng Anh 1 – A1 (3TC) và Tiếng Anh 2 – A1 (3TC).\n- Lựa chọn A2: Tiếng Anh 1 – A2 (3TC) và Tiếng Anh 2 – A2 (3TC)."
+      }
+    ],
+    "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+    "section": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm c",
+    "has_images": false,
+    "review_status": "NEEDS_REVIEW",
+    "chunk_id": "114e90f8434545a48997bc8706adee21e59ee4cc43cad89b69c414f693163aa5",
+    "tool_call_id": "number-regression",
+    "reference": {
+      "title": "Quy định về môn chung ngoại ngữ (6TC)",
+      "version_id": 338,
+      "chunk_id": "114e90f8434545a48997bc8706adee21e59ee4cc43cad89b69c414f693163aa5",
+      "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+      "excerpt": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm c\n\n1. Đối với sinh viên toàn trường, trừ SV hệ K\n\na) SV được tự chọn học 01 trong 03 ngoại ngữ: Tiếng Anh, Tiếng Pháp, Tiếng Trung.\nMột số quy định riêng:\n- SV hệ CLC bắt buộc phải học ngoại ngữ là Tiếng Anh.\n- SV khoa Tiếng Anh tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Trung.\n- SV khoa Tiếng Pháp tự chọn 01 trong 02 ngoại ngữ: Tiếng Anh, Tiếng Trung.\n- SV bộ môn Tiếng Trung tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Anh.\n\nc) Riêng môn Tiếng Anh có phân chia lớp theo trình độ A1 hoặc A2 theo Khung năng lực ngoại ngữ 6 bậc dành cho Việt Nam. Như vậy, có 04 học phần:\nTiếng Anh 1 – A1, Tiếng Anh 1 – A2, Tiếng Anh 2 – A1, Tiếng Anh 2 – A2. Nếu chọn môn chung ngoại ngữ là tiếng Anh thì SV chỉ có 02 cặp lựa chọn:\n- Lựa chọn A1: Tiếng Anh 1 – A1 (3TC) và Tiếng Anh 2 – A1 (3TC).\n- Lựa chọn A2: Tiếng Anh 1 – A2 (3TC) và Tiếng Anh 2 – A2 (3TC).",
+      "metadata": {
+        "kind": "ARTICLE"
+      }
+    }
+  },
+  "point": {
+    "source_id": "S2",
+    "paragraph_ids": [
+      "P3"
+    ],
+    "question": "Quy định về việc chọn ngoại ngữ chung đối với sinh viên khoa Tiếng Pháp",
+    "content": "Sinh viên thuộc khoa Tiếng Pháp không được tiếp tục chọn tiếng Pháp làm môn ngoại ngữ chung mà phải chọn học ngoại ngữ khác. Cụ thể, theo quy định về môn chung ngoại ngữ (6 tín chỉ), sinh viên khoa Tiếng Pháp được tự chọn 1 trong 2 ngoại ngữ: Tiếng Anh hoặc Tiếng Trung.",
+    "additional_sources": []
+  },
+  "provenance": "Public native E07 citation and actual composer claim; exact paragraphs preserved, unrelated metadata removed. Root reviewed source previously; never training data.",
+  "training_eligible": false
+}

@@ -1,0 +1,51 @@
+# Optional override; apply only after creating and indexing the local RAG archive.
+# docker compose -f compose.yaml -f compose.rag.yaml up -d --build advisor
+services:
+  advisor:
+    build:
+      context: .
+      args:
+        INSTALL_RAG: "true"
+    environment:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      OMP_NUM_THREADS: "2"
+      TOKENIZERS_PARALLELISM: "false"
+      KNOWLEDGE_RAG_PATH: /rag/rag.sqlite3
+      KNOWLEDGE_ASSET_PATH: /rag/table-assets
+      KNOWLEDGE_RETRIEVAL_MODE: ${KNOWLEDGE_RETRIEVAL_MODE:-hybrid}
+      KNOWLEDGE_EMBEDDING_MODEL_PATH: /models/embedding
+      KNOWLEDGE_EMBEDDING_MAX_TOKENS: ${KNOWLEDGE_EMBEDDING_MAX_TOKENS:-128}
+      KNOWLEDGE_RERANKER_MODEL_PATH: /models/reranker
+    volumes:
+      - advisor-data:/data
+      - type: bind
+        source: ./data/hnue_knowledge/table-assets
+        target: /rag/table-assets
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${KNOWLEDGE_RAG_HOST_PATH:-./data/hnue_knowledge/rag.sqlite3}
+        target: /rag/rag.sqlite3
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/hnue_knowledge/models/embedding
+        target: /models/embedding
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/hnue_knowledge/models/reranker
+        target: /models/reranker
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/hnue_knowledge/artifacts
+        target: /rag/artifacts
+        read_only: true
+        bind:
+          create_host_path: false

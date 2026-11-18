@@ -1,0 +1,26 @@
+# Chat context release. Apply after Vertex, RAG and remote-inference overrides.
+services:
+  advisor:
+    image: ${HNUE_ADVISOR_IMAGE:-hnue-academic-advisor:local}
+    build:
+      args:
+        INSTALL_RAG: "false"
+    environment:
+      KNOWLEDGE_RETRIEVAL_MODE: hybrid
+      DIALOGUE_ROUTER_PROVIDER: ${DIALOGUE_ROUTER_PROVIDER:-local}
+      LOCAL_ROUTER_URL: ${LOCAL_ROUTER_URL:-http://172.19.0.1:18749}
+      LOCAL_ROUTER_TOKEN_FILE: /run/secrets/local_router_token
+      LOCAL_ROUTER_CONTEXT_TOKENS: "8192"
+      # Valid plans are not re-run for semantic/mode disagreements.
+      CONVERSATION_CONTEXT_GUARD: "false"
+      LOCAL_ROUTER_PYTHON_DISPATCH: "true"
+      CONVERSATION_CONTEXT_SELECTION: ${CONVERSATION_CONTEXT_SELECTION:-false}
+      CONVERSATION_CONTEXT_SELECTION_THINKING_LEVEL: ${CONVERSATION_CONTEXT_SELECTION_THINKING_LEVEL:-medium}
+      CONVERSATION_CONTEXT_SELECTION_TIMEOUT_SECONDS: ${CONVERSATION_CONTEXT_SELECTION_TIMEOUT_SECONDS:-30}
+    volumes:
+      - type: bind
+        source: ${LOCAL_ROUTER_TOKEN_HOST_FILE:-${HOME}/.hnue-router/token}
+        target: /run/secrets/local_router_token
+        read_only: true
+        bind:
+          create_host_path: false

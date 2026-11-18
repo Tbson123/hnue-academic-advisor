@@ -1,0 +1,32 @@
+# Private GPU inference over an operator-managed SSH tunnel.
+# Apply after importing vectors matching KNOWLEDGE_EMBEDDING_MODEL_ID.
+services:
+  notice-worker:
+    environment:
+      KNOWLEDGE_INFERENCE_URL: ${KNOWLEDGE_INFERENCE_URL:?Set the private inference URL}
+      KNOWLEDGE_INFERENCE_TOKEN_FILE: /run/secrets/knowledge_inference_token
+      KNOWLEDGE_EMBEDDING_MODEL_ID: ${KNOWLEDGE_EMBEDDING_MODEL_ID:?Pin the embedding identity from the manifest}
+      KNOWLEDGE_RERANKER_MODEL_ID: ${KNOWLEDGE_RERANKER_MODEL_ID:?Pin the reranker identity from the manifest}
+      KNOWLEDGE_INFERENCE_TIMEOUT_SECONDS: "120"
+    volumes:
+      - type: bind
+        source: ${KNOWLEDGE_INFERENCE_TOKEN_HOST_PATH:?Set the private token file path}
+        target: /run/secrets/knowledge_inference_token
+        read_only: true
+        bind:
+          create_host_path: false
+  advisor:
+    environment:
+      KNOWLEDGE_INFERENCE_URL: ${KNOWLEDGE_INFERENCE_URL:?Set the private inference URL}
+      KNOWLEDGE_INFERENCE_TOKEN_FILE: /run/secrets/knowledge_inference_token
+      KNOWLEDGE_EMBEDDING_MODEL_ID: ${KNOWLEDGE_EMBEDDING_MODEL_ID:?Pin the embedding identity from the manifest}
+      KNOWLEDGE_RERANKER_MODEL_ID: ${KNOWLEDGE_RERANKER_MODEL_ID:?Pin the reranker identity from the manifest}
+      KNOWLEDGE_EMBEDDING_MAX_TOKENS: "1024"
+      KNOWLEDGE_INFERENCE_TIMEOUT_SECONDS: "120"
+    volumes:
+      - type: bind
+        source: ${KNOWLEDGE_INFERENCE_TOKEN_HOST_PATH:?Set the private token file path}
+        target: /run/secrets/knowledge_inference_token
+        read_only: true
+        bind:
+          create_host_path: false

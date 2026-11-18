@@ -1,0 +1,17 @@
+# Vertex AI with Application Default Credentials; no Developer API key.
+services:
+  advisor:
+    environment:
+      GOOGLE_GENAI_USE_VERTEXAI: "true"
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:?Set the Vertex AI project}
+      GOOGLE_CLOUD_LOCATION: ${GOOGLE_CLOUD_LOCATION:-global}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google_adc.json
+      GOOGLE_API_KEY: ""
+      GEMINI_API_KEY: ""
+    volumes:
+      - type: bind
+        source: ${GOOGLE_ADC_HOST_PATH:-${HOME}/.config/gcloud/application_default_credentials.json}
+        target: /run/secrets/google_adc.json
+        read_only: true
+        bind:
+          create_host_path: false

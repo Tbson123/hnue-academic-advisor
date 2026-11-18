@@ -1,0 +1,154 @@
+{
+  "_about": "Đơn giá học phí đại học hệ chính quy theo tín chỉ, chép từ bảng 'Định mức học phí (theo tín chỉ)' trong các thông báo thu học phí có trong kho RAG. Mỗi năm học liệt kê các document version nguồn; runtime chỉ dùng đơn giá khi tìm thấy đúng con số trong chunk của một nguồn (OCR có thể lỗi ở nguồn khác). Không thêm năm/khối khi chưa có văn bản trong kho. Lập 08/11/2026 theo yêu cầu người dùng.",
+  "years": {
+    "2023-2024": {
+      "valid_from": "2024-01-23",
+      "scope_note": "Áp dụng HK2 và HK3 năm học 2023-2024 theo Quyết định 330/QĐ-ĐHSPHN ngày 23/1/2024. Bảng HK1 2023-2024 (Quyết định 3397/QĐ-ĐHSPHN) trong kho không có số liệu.",
+      "sources": [
+        232,
+        104,
+        226,
+        71
+      ],
+      "rates": {
+        "TEACHER": 330000,
+        "EDU_MANAGEMENT": 340000,
+        "NATURAL_LIFE_SCIENCE": 390000,
+        "MATH_IT": 420000,
+        "SOCIAL_HUMANITIES": 340000
+      }
+    },
+    "2024-2025": {
+      "valid_from": "2024-08-01",
+      "scope_note": "Theo Quyết định 2891/QĐ-ĐHSPHN ngày 01/8/2024 (thông báo thu HK1 506, HK2 73, HK3 355).",
+      "sources": [
+        218,
+        57,
+        217,
+        56,
+        215,
+        54
+      ],
+      "rates": {
+        "TEACHER": 370000,
+        "EDU_MANAGEMENT": 410000,
+        "NATURAL_LIFE_SCIENCE": 440000,
+        "MATH_IT": 470000,
+        "SOCIAL_HUMANITIES": 410000
+      }
+    },
+    "2025-2026": {
+      "valid_from": "2025-08-01",
+      "scope_note": "Theo thông báo thu học phí HK1 (570/TB-ĐHSPHN), HK2 (148/TB-ĐHSPHN), HK3 (356/TB-ĐHSPHN).",
+      "sources": [
+        211,
+        44,
+        212,
+        45,
+        213,
+        48
+      ],
+      "rates": {
+        "TEACHER": 410000,
+        "EDU_MANAGEMENT": 460000,
+        "BIO_PHYSICS": 475000,
+        "CHEMISTRY": 510000,
+        "IT": 540000,
+        "MATH": 510000,
+        "SOCIAL_HUMANITIES": 460000
+      }
+    }
+  },
+  "group_fallback": {
+    "BIO_PHYSICS": "NATURAL_LIFE_SCIENCE",
+    "CHEMISTRY": "NATURAL_LIFE_SCIENCE",
+    "IT": "MATH_IT",
+    "MATH": "MATH_IT"
+  },
+  "group_labels": {
+    "TEACHER": "Đào tạo giáo viên (sư phạm)",
+    "EDU_MANAGEMENT": "Khoa học giáo dục (Quản lý giáo dục)",
+    "NATURAL_LIFE_SCIENCE": "Khối ngành IV: Khoa học sự sống, khoa học tự nhiên",
+    "BIO_PHYSICS": "Sinh học, Công nghệ Sinh học, Vật lý",
+    "CHEMISTRY": "Hóa học",
+    "MATH_IT": "Khối ngành V: Toán, thống kê máy tính, công nghệ thông tin",
+    "IT": "Công nghệ thông tin",
+    "MATH": "Toán học",
+    "SOCIAL_HUMANITIES": "Khối ngành VII: Nhân văn, khoa học xã hội và hành vi"
+  },
+  "_programs_about": "Ánh xạ tên ngành (bỏ dấu, chữ thường) sang nhóm đơn giá. Khối ngành theo thông báo; danh sách ngành cử nhân thuộc khối VII theo bảng người dùng cung cấp 08/11/2026. Thứ tự quan trọng: mục đầu tiên khớp được dùng. TEACHER còn khớp khi từ đầu tiên là 'sp' (viết tắt sư phạm).",
+  "programs": [
+    {
+      "group": "EDU_MANAGEMENT",
+      "match": [
+        "quan ly giao duc",
+        "qlgd"
+      ]
+    },
+    {
+      "group": "TEACHER",
+      "match": [
+        "su pham",
+        "giao duc mam non",
+        "giao duc tieu hoc",
+        "giao duc dac biet",
+        "giao duc cong dan",
+        "giao duc chinh tri",
+        "giao duc the chat",
+        "giao duc quoc phong",
+        "gdqp",
+        "gdtc",
+        "gdmn",
+        "gdth"
+      ],
+      "token_prefix": [
+        "sp"
+      ]
+    },
+    {
+      "group": "IT",
+      "match": [
+        "cong nghe thong tin",
+        "cntt"
+      ]
+    },
+    {
+      "group": "BIO_PHYSICS",
+      "match": [
+        "cong nghe sinh",
+        "sinh hoc",
+        "vat ly",
+        "sinh"
+      ]
+    },
+    {
+      "group": "CHEMISTRY",
+      "match": [
+        "hoa hoc",
+        "hoa"
+      ]
+    },
+    {
+      "group": "MATH",
+      "match": [
+        "toan"
+      ]
+    },
+    {
+      "group": "SOCIAL_HUMANITIES",
+      "match": [
+        "ngon ngu",
+        "van hoc",
+        "triet",
+        "chinh tri hoc",
+        "tam ly",
+        "viet nam hoc",
+        "cong tac xa hoi",
+        "khuyet tat",
+        "du lich",
+        "lu hanh",
+        "van"
+      ]
+    }
+  ]
+}

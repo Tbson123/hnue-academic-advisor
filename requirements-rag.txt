@@ -1,0 +1,3 @@
+# Optional local semantic-retrieval runtime.  The base application remains lexical-only.
+sentence-transformers==5.7.0
+transformers==5.17.0

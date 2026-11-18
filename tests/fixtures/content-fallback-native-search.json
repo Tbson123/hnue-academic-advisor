@@ -1,0 +1,1773 @@
+{
+  "request_id": "req_d28cc773a82d",
+  "call_id": "semantic-source-recovery",
+  "name": "search_official_documents",
+  "description": "Tìm nội dung văn bản, thủ tục và biểu mẫu trong kho tài liệu chính thức. Dùng cho câu hỏi về nội dung nguồn chung, không cần hồ sơ học tập cá nhân. Python kiểm tra provenance/citation trước khi trả OK. Nguồn chưa review chỉ là trích đoạn và ảnh tham khảo, giữ NEEDS_REVIEW, không xác nhận hiệu lực hay quyền lợi.",
+  "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "query": {
+        "maxLength": 500,
+        "minLength": 2,
+        "title": "Query",
+        "type": "string"
+      },
+      "search_intent": {
+        "default": "CONTENT",
+        "description": "CONTENT explains facts/procedures, including questions about forms; FORM obtains a blank form; LINK finds a destination; PREVIEW requests an image/table. Choose the requested action, not words in the query.",
+        "enum": [
+          "CONTENT",
+          "FORM",
+          "LINK",
+          "PREVIEW"
+        ],
+        "title": "Search Intent",
+        "type": "string"
+      },
+      "document_types": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 12,
+        "title": "Document Types",
+        "type": "array"
+      },
+      "program": {
+        "anyOf": [
+          {
+            "maxLength": 160,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Program"
+      },
+      "cohort": {
+        "anyOf": [
+          {
+            "maxLength": 80,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Cohort"
+      },
+      "effective_on": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Effective On"
+      },
+      "top_k": {
+        "default": 8,
+        "maximum": 12,
+        "minimum": 1,
+        "title": "Top K",
+        "type": "integer"
+      },
+      "source_urls": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 4,
+        "title": "Source Urls",
+        "type": "array"
+      },
+      "source_mode": {
+        "default": "SEARCH",
+        "enum": [
+          "SEARCH",
+          "OVERVIEW"
+        ],
+        "title": "Source Mode",
+        "type": "string"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "title": "OfficialDocumentSearchInput",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "AdvisorCitation": {
+        "additionalProperties": false,
+        "description": "A citation assembled by Python from one immutable chunk/version pair.",
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_version_id": {
+            "exclusiveMinimum": 0,
+            "title": "Document Version Id",
+            "type": "integer"
+          },
+          "document_title": {
+            "title": "Document Title",
+            "type": "string"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Section"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Page"
+          },
+          "excerpt": {
+            "minLength": 1,
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "form_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Form Url"
+          },
+          "effective_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effective From"
+          },
+          "verification_status": {
+            "enum": [
+              "VERIFIED",
+              "NEEDS_REVIEW",
+              "REVOKED"
+            ],
+            "title": "Verification Status",
+            "type": "string"
+          },
+          "retrieval_scores": {
+            "$ref": "#/$defs/RetrievalScores"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "document_id",
+          "document_version_id",
+          "document_title",
+          "excerpt",
+          "source_url",
+          "verification_status"
+        ],
+        "title": "AdvisorCitation",
+        "type": "object"
+      },
+      "CitationReport": {
+        "properties": {
+          "status": {
+            "enum": [
+              "VERIFIED",
+              "UNKNOWN",
+              "NEEDS_REVIEW"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "conflict_detected": {
+            "default": false,
+            "title": "Conflict Detected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "CitationReport",
+        "type": "object"
+      },
+      "DocumentSourceLink": {
+        "additionalProperties": false,
+        "properties": {
+          "version_id": {
+            "exclusiveMinimum": 0,
+            "title": "Version Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "excerpt": {
+            "maxLength": 96000,
+            "minLength": 1,
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Section"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Page"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Published At"
+          },
+          "embedded_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Embedded Urls",
+            "type": "array"
+          },
+          "retrieval_scores": {
+            "$ref": "#/$defs/RetrievalScores"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "navigation_links": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Navigation Links",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version_id",
+          "title",
+          "source_url",
+          "chunk_id",
+          "excerpt"
+        ],
+        "title": "DocumentSourceLink",
+        "type": "object"
+      },
+      "OfficialDocumentEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "citation": {
+            "$ref": "#/$defs/AdvisorCitation"
+          },
+          "retrieval_chunk_id": {
+            "title": "Retrieval Chunk Id",
+            "type": "string"
+          },
+          "retrieval_excerpt": {
+            "minLength": 1,
+            "title": "Retrieval Excerpt",
+            "type": "string"
+          },
+          "parent_context": {
+            "minLength": 1,
+            "title": "Parent Context",
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          }
+        },
+        "required": [
+          "citation",
+          "retrieval_chunk_id",
+          "retrieval_excerpt",
+          "parent_context"
+        ],
+        "title": "OfficialDocumentEvidence",
+        "type": "object"
+      },
+      "OfficialDocumentSearchData": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "LEXICAL",
+              "VECTOR",
+              "HYBRID",
+              "LEXICAL_FALLBACK",
+              "SPARSE_RERANK"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/$defs/OfficialDocumentEvidence"
+            },
+            "minItems": 1,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "citation_report": {
+            "$ref": "#/$defs/CitationReport"
+          }
+        },
+        "required": [
+          "mode",
+          "evidence",
+          "citation_report"
+        ],
+        "title": "OfficialDocumentSearchData",
+        "type": "object"
+      },
+      "RetrievalScores": {
+        "additionalProperties": false,
+        "description": "Scores explain retrieval order; they are never evidence by themselves.",
+        "properties": {
+          "bm25": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Bm25"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Vector"
+          },
+          "rrf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rrf"
+          },
+          "reranker": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reranker"
+          }
+        },
+        "title": "RetrievalScores",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "status": {
+        "enum": [
+          "OK",
+          "NEEDS_INPUT",
+          "UNKNOWN",
+          "NEEDS_REVIEW",
+          "INFEASIBLE",
+          "UNSUPPORTED",
+          "NOT_FOUND",
+          "INVALID_ARGUMENTS",
+          "ERROR"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "data": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/OfficialDocumentSearchData"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "missing_data": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Missing Data",
+        "type": "array"
+      },
+      "assumptions": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Assumptions",
+        "type": "array"
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Warnings",
+        "type": "array"
+      },
+      "provenance": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Provenance",
+        "type": "array"
+      },
+      "reference_links": {
+        "items": {
+          "$ref": "#/$defs/DocumentSourceLink"
+        },
+        "title": "Reference Links",
+        "type": "array"
+      },
+      "reference_mode": {
+        "anyOf": [
+          {
+            "enum": [
+              "LEXICAL",
+              "VECTOR",
+              "HYBRID",
+              "LEXICAL_FALLBACK",
+              "SPARSE_RERANK"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Reference Mode"
+      }
+    },
+    "required": [
+      "status"
+    ],
+    "title": "OfficialDocumentSearchOutput",
+    "type": "object"
+  },
+  "arguments": {
+    "query": "quy định đăng ký học phần tiếng Anh môn chung Tiếng Anh 1 và Tiếng Anh 2 cùng trình độ hay được đổi trình độ",
+    "search_intent": "CONTENT",
+    "source_urls": [],
+    "source_mode": "SEARCH"
+  },
+  "output": {
+    "status": "NEEDS_REVIEW",
+    "data": null,
+    "missing_data": [
+      "Nguồn đã lưu chưa được xác minh hiệu lực hiện hành."
+    ],
+    "assumptions": [],
+    "warnings": [],
+    "provenance": [],
+    "reference_links": [
+      {
+        "version_id": 338,
+        "title": "Quy định về môn chung ngoại ngữ (6TC)",
+        "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+        "chunk_id": "5bff7e6477ccfebf9dc5bb30f3a759b18745747f757f70eb661b5471d5b3ecfe",
+        "excerpt": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm d\n\n1. Đối với sinh viên toàn trường, trừ SV hệ K\n\na) SV được tự chọn học 01 trong 03 ngoại ngữ: Tiếng Anh, Tiếng Pháp, Tiếng Trung.\nMột số quy định riêng:\n- SV hệ CLC bắt buộc phải học ngoại ngữ là Tiếng Anh.\n- SV khoa Tiếng Anh tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Trung.\n- SV khoa Tiếng Pháp tự chọn 01 trong 02 ngoại ngữ: Tiếng Anh, Tiếng Trung.\n- SV bộ môn Tiếng Trung tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Anh.\n\nc) Riêng môn Tiếng Anh có phân chia lớp theo trình độ A1 hoặc A2 theo Khung năng lực ngoại ngữ 6 bậc dành cho Việt Nam. Như vậy, có 04 học phần:\nTiếng Anh 1 – A1, Tiếng Anh 1 – A2, Tiếng Anh 2 – A1, Tiếng Anh 2 – A2. Nếu chọn môn chung ngoại ngữ là tiếng Anh thì SV chỉ có 02 cặp lựa chọn:\n- Lựa chọn A1: Tiếng Anh 1 – A1 (3TC) và Tiếng Anh 2 – A1 (3TC).\n- Lựa chọn A2: Tiếng Anh 1 – A2 (3TC) và Tiếng Anh 2 – A2 (3TC).\n\nd) Một số lưu ý:\n- Ngoại ngữ 1 và 2 phải cùng một thứ tiếng. VD, SV chọn Ngoại ngữ 1 là tiếng Pháp thì Ngoại ngữ 2 bắt buộc phải là tiếng Pháp.\n- Tiếng Anh 1 và Tiếng Anh 2 phải cùng một trình độ. Tiếng Anh 1 ở trình độ A2 thì Tiếng Anh 2 bắt buộc ở trình độ A2.",
+        "section": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm d",
+        "page": null,
+        "published_at": "2024-07-30T13:51:00",
+        "embedded_urls": [],
+        "retrieval_scores": {
+          "bm25": 24.065442672731994,
+          "vector": 0.6205071437056586,
+          "rrf": 0.03252247488101534,
+          "reranker": 5.214844226837158
+        },
+        "metadata": {
+          "document_type": null,
+          "scope": "UNKNOWN",
+          "program": null,
+          "cohort": null,
+          "effective_from": null,
+          "effective_to": null,
+          "verification_status": "NEEDS_REVIEW",
+          "issuing_authority": "Trường Đại học Sư phạm Hà Nội",
+          "document_year": null,
+          "document_number": null,
+          "issued_on": null,
+          "revoked_at": null,
+          "superseded_by_version_id": null,
+          "form_url": null,
+          "document_id": "b04c983a980fd0ad1b8b0957eda91ecdb4dc312d7f997d51bcf3d7749b7e3c02",
+          "title": "Quy định về môn chung ngoại ngữ (6TC)",
+          "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+          "source_article_ids": [
+            "3182"
+          ],
+          "published_at": "2024-07-30T13:51:00",
+          "content_checksum": "ad3bb7ec5a3b1cd41f28db2ac907d6930f6eed69cda7c0f4c2c09ff0ca9c9a32",
+          "source_checksum": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1",
+          "markdown_path": null,
+          "original_artifact_path": "artifacts/759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1.json",
+          "conversion_status": "EXTRACTED",
+          "kind": "ARTICLE",
+          "section": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm d",
+          "page_start": null,
+          "page_end": null,
+          "parent_chunk_id": null,
+          "chapters": [],
+          "articles": [],
+          "items": [],
+          "metadata_revision_id": 458,
+          "review_evidence": {
+            "field_evidence": [
+              {
+                "basis": "SOURCE_ARTICLE_HTML",
+                "fields": [
+                  "title",
+                  "published_at"
+                ]
+              }
+            ],
+            "source_scope": {},
+            "source_urls": [
+              "https://dtdh.hnue.edu.vn/1013/3182"
+            ],
+            "relations": [],
+            "alias_published_at": {}
+          },
+          "extraction": null,
+          "chunking": {
+            "generation_id": "62f4d655ab7816f35e4fa837e7c53c26345ac30d286f25771d11bdde315cbe1a",
+            "chunker_version": "regulations-v1",
+            "active": true,
+            "config": {
+              "dataset_hashes": {
+                "hierarchy-nodes.json": "f664aef1782799ee60b4699aab4bcab12b25c47c4499ec5b4e689b38db8d96f7",
+                "image-chunks.json": "93bf0c209f7a9b530193ea99e22cac657b6b625ee448c97d6102974890ba6fcd",
+                "image-regions.json": "d01d664f7012ebcaafdc10af7861cc40d5efd3c28eaa63f6d1e3dc91ac18bf8e",
+                "line-audit.json": "0c22b1442a0f03c47116a0ae1c044c1f0af719b7ebf1ad34e6995287a34ee17f",
+                "missing-sources.json": "95fab72894424ca7a3fe038cc6e85abeb1f410dfb9ebb230b39eafbd620f4cd3",
+                "text-chunks.json": "d15b9ce238e81139159dfea3f1aefb8edcf3ff10ed75ab4b0356364453259244",
+                "units.json": "8f6782d03c49dc227e6be0add3979162be7349a9b3d7ce2e4e33443968265a3f",
+                "visual-corrections.json": "6ca75e583187f409c2c1b9f70b1ed7a35b25a6569f0d4e53dfdbc965e86a4e2c"
+              },
+              "source_sha256": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1"
+            },
+            "char_start": 3664,
+            "char_end": 4842,
+            "heading_path": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm d"
+            ],
+            "content_kind": "source_prose",
+            "embedded_links": [],
+            "table_headers": [],
+            "offset_basis": "version_markdown"
+          },
+          "reviewed_source": {
+            "node_id": "QCA3182:n0005",
+            "parent_node_id": "QCA3182:n0001",
+            "heading_path": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm d"
+            ],
+            "source_spans": [
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-2"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-4"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-6"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-8"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-10"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-12"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-14"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-18"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-20"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-22"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-24"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-26"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-28"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-30"
+              }
+            ],
+            "own_line_refs": [
+              "QCA3182:html-26",
+              "QCA3182:html-28",
+              "QCA3182:html-30"
+            ],
+            "context_line_refs": [
+              "QCA3182:html-2",
+              "QCA3182:html-4",
+              "QCA3182:html-6",
+              "QCA3182:html-8",
+              "QCA3182:html-10",
+              "QCA3182:html-12",
+              "QCA3182:html-14",
+              "QCA3182:html-18",
+              "QCA3182:html-20",
+              "QCA3182:html-22",
+              "QCA3182:html-24"
+            ],
+            "search_labels": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm d"
+            ],
+            "source_scope": {},
+            "text_verification_status": "PARTIAL_VISUAL_QA",
+            "heading_verification_status": "CANDIDATE_NEEDS_ANCHOR_REVIEW",
+            "footnotes": [],
+            "source_sha256": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1",
+            "source_urls": [
+              "https://dtdh.hnue.edu.vn/1013/3182"
+            ],
+            "warnings": [],
+            "relations": [],
+            "chunk_id": "QCA3182:n0005:text",
+            "source_unit_id": "QCA3182"
+          },
+          "origin_article_urls": [],
+          "retrieval_selection": {
+            "strategy": "ranked-source",
+            "search_intent": "CONTENT",
+            "candidate_parents": 32,
+            "candidate_rank": 1,
+            "link_relevance": 0,
+            "article_budget": 5,
+            "expanded_from_article": false,
+            "retrieval_ranks": {
+              "rrf_rank": 1,
+              "reranker_rank": 1
+            }
+          }
+        },
+        "navigation_links": []
+      },
+      {
+        "version_id": 338,
+        "title": "Quy định về môn chung ngoại ngữ (6TC)",
+        "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+        "chunk_id": "e6076337b5dc3a668c9055260e035ef5cdcc6b6c4d11ea12c9d0310825752ebe",
+        "excerpt": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm a\n\n1. Đối với sinh viên toàn trường, trừ SV hệ K\n\nc) Riêng môn Tiếng Anh có phân chia lớp theo trình độ A1 hoặc A2 theo Khung năng lực ngoại ngữ 6 bậc dành cho Việt Nam. Như vậy, có 04 học phần:\nTiếng Anh 1 – A1, Tiếng Anh 1 – A2, Tiếng Anh 2 – A1, Tiếng Anh 2 – A2. Nếu chọn môn chung ngoại ngữ là tiếng Anh thì SV chỉ có 02 cặp lựa chọn:\n- Lựa chọn A1: Tiếng Anh 1 – A1 (3TC) và Tiếng Anh 2 – A1 (3TC).\n- Lựa chọn A2: Tiếng Anh 1 – A2 (3TC) và Tiếng Anh 2 – A2 (3TC).\n\na) SV được tự chọn học 01 trong 03 ngoại ngữ: Tiếng Anh, Tiếng Pháp, Tiếng Trung.\nMột số quy định riêng:\n- SV hệ CLC bắt buộc phải học ngoại ngữ là Tiếng Anh.\n- SV khoa Tiếng Anh tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Trung.\n- SV khoa Tiếng Pháp tự chọn 01 trong 02 ngoại ngữ: Tiếng Anh, Tiếng Trung.\n- SV bộ môn Tiếng Trung tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Anh.",
+        "section": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm a",
+        "page": null,
+        "published_at": "2024-07-30T13:51:00",
+        "embedded_urls": [],
+        "retrieval_scores": {
+          "bm25": 18.760928388851514,
+          "vector": 0.5405016815363368,
+          "rrf": 0.023796791443850267,
+          "reranker": 5.117010116577148
+        },
+        "metadata": {
+          "document_type": null,
+          "scope": "UNKNOWN",
+          "program": null,
+          "cohort": null,
+          "effective_from": null,
+          "effective_to": null,
+          "verification_status": "NEEDS_REVIEW",
+          "issuing_authority": "Trường Đại học Sư phạm Hà Nội",
+          "document_year": null,
+          "document_number": null,
+          "issued_on": null,
+          "revoked_at": null,
+          "superseded_by_version_id": null,
+          "form_url": null,
+          "document_id": "b04c983a980fd0ad1b8b0957eda91ecdb4dc312d7f997d51bcf3d7749b7e3c02",
+          "title": "Quy định về môn chung ngoại ngữ (6TC)",
+          "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+          "source_article_ids": [
+            "3182"
+          ],
+          "published_at": "2024-07-30T13:51:00",
+          "content_checksum": "ad3bb7ec5a3b1cd41f28db2ac907d6930f6eed69cda7c0f4c2c09ff0ca9c9a32",
+          "source_checksum": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1",
+          "markdown_path": null,
+          "original_artifact_path": "artifacts/759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1.json",
+          "conversion_status": "EXTRACTED",
+          "kind": "ARTICLE",
+          "section": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm a",
+          "page_start": null,
+          "page_end": null,
+          "parent_chunk_id": null,
+          "chapters": [],
+          "articles": [],
+          "items": [],
+          "metadata_revision_id": 458,
+          "review_evidence": {
+            "field_evidence": [
+              {
+                "basis": "SOURCE_ARTICLE_HTML",
+                "fields": [
+                  "title",
+                  "published_at"
+                ]
+              }
+            ],
+            "source_scope": {},
+            "source_urls": [
+              "https://dtdh.hnue.edu.vn/1013/3182"
+            ],
+            "relations": [],
+            "alias_published_at": {}
+          },
+          "extraction": null,
+          "chunking": {
+            "generation_id": "62f4d655ab7816f35e4fa837e7c53c26345ac30d286f25771d11bdde315cbe1a",
+            "chunker_version": "regulations-v1",
+            "active": true,
+            "config": {
+              "dataset_hashes": {
+                "hierarchy-nodes.json": "f664aef1782799ee60b4699aab4bcab12b25c47c4499ec5b4e689b38db8d96f7",
+                "image-chunks.json": "93bf0c209f7a9b530193ea99e22cac657b6b625ee448c97d6102974890ba6fcd",
+                "image-regions.json": "d01d664f7012ebcaafdc10af7861cc40d5efd3c28eaa63f6d1e3dc91ac18bf8e",
+                "line-audit.json": "0c22b1442a0f03c47116a0ae1c044c1f0af719b7ebf1ad34e6995287a34ee17f",
+                "missing-sources.json": "95fab72894424ca7a3fe038cc6e85abeb1f410dfb9ebb230b39eafbd620f4cd3",
+                "text-chunks.json": "d15b9ce238e81139159dfea3f1aefb8edcf3ff10ed75ab4b0356364453259244",
+                "units.json": "8f6782d03c49dc227e6be0add3979162be7349a9b3d7ce2e4e33443968265a3f",
+                "visual-corrections.json": "6ca75e583187f409c2c1b9f70b1ed7a35b25a6569f0d4e53dfdbc965e86a4e2c"
+              },
+              "source_sha256": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1"
+            },
+            "char_start": 687,
+            "char_end": 1601,
+            "heading_path": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm a"
+            ],
+            "content_kind": "source_prose",
+            "embedded_links": [],
+            "table_headers": [],
+            "offset_basis": "version_markdown"
+          },
+          "reviewed_source": {
+            "node_id": "QCA3182:n0002",
+            "parent_node_id": "QCA3182:n0001",
+            "heading_path": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm a"
+            ],
+            "source_spans": [
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-2"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-18"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-20"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-22"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-24"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-4"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-6"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-8"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-10"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-12"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-14"
+              }
+            ],
+            "own_line_refs": [
+              "QCA3182:html-4",
+              "QCA3182:html-6",
+              "QCA3182:html-8",
+              "QCA3182:html-10",
+              "QCA3182:html-12",
+              "QCA3182:html-14"
+            ],
+            "context_line_refs": [
+              "QCA3182:html-2",
+              "QCA3182:html-18",
+              "QCA3182:html-20",
+              "QCA3182:html-22",
+              "QCA3182:html-24"
+            ],
+            "search_labels": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm a"
+            ],
+            "source_scope": {},
+            "text_verification_status": "PARTIAL_VISUAL_QA",
+            "heading_verification_status": "CANDIDATE_NEEDS_ANCHOR_REVIEW",
+            "footnotes": [],
+            "source_sha256": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1",
+            "source_urls": [
+              "https://dtdh.hnue.edu.vn/1013/3182"
+            ],
+            "warnings": [],
+            "relations": [],
+            "chunk_id": "QCA3182:n0002:text",
+            "source_unit_id": "QCA3182"
+          },
+          "origin_article_urls": [],
+          "retrieval_selection": {
+            "strategy": "ranked-source",
+            "search_intent": "CONTENT",
+            "candidate_parents": 32,
+            "candidate_rank": 2,
+            "link_relevance": 0,
+            "article_budget": 5,
+            "expanded_from_article": false,
+            "retrieval_ranks": {
+              "rrf_rank": 7,
+              "reranker_rank": 2
+            }
+          }
+        },
+        "navigation_links": []
+      },
+      {
+        "version_id": 338,
+        "title": "Quy định về môn chung ngoại ngữ (6TC)",
+        "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+        "chunk_id": "114e90f8434545a48997bc8706adee21e59ee4cc43cad89b69c414f693163aa5",
+        "excerpt": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm c\n\n1. Đối với sinh viên toàn trường, trừ SV hệ K\n\na) SV được tự chọn học 01 trong 03 ngoại ngữ: Tiếng Anh, Tiếng Pháp, Tiếng Trung.\nMột số quy định riêng:\n- SV hệ CLC bắt buộc phải học ngoại ngữ là Tiếng Anh.\n- SV khoa Tiếng Anh tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Trung.\n- SV khoa Tiếng Pháp tự chọn 01 trong 02 ngoại ngữ: Tiếng Anh, Tiếng Trung.\n- SV bộ môn Tiếng Trung tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Anh.\n\nc) Riêng môn Tiếng Anh có phân chia lớp theo trình độ A1 hoặc A2 theo Khung năng lực ngoại ngữ 6 bậc dành cho Việt Nam. Như vậy, có 04 học phần:\nTiếng Anh 1 – A1, Tiếng Anh 1 – A2, Tiếng Anh 2 – A1, Tiếng Anh 2 – A2. Nếu chọn môn chung ngoại ngữ là tiếng Anh thì SV chỉ có 02 cặp lựa chọn:\n- Lựa chọn A1: Tiếng Anh 1 – A1 (3TC) và Tiếng Anh 2 – A1 (3TC).\n- Lựa chọn A2: Tiếng Anh 1 – A2 (3TC) và Tiếng Anh 2 – A2 (3TC).",
+        "section": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm c",
+        "page": null,
+        "published_at": "2024-07-30T13:51:00",
+        "embedded_urls": [],
+        "retrieval_scores": {
+          "bm25": 22.42050697371477,
+          "vector": 0.6267777307762079,
+          "rrf": 0.032266458495966696,
+          "reranker": 4.090166091918945
+        },
+        "metadata": {
+          "document_type": null,
+          "scope": "UNKNOWN",
+          "program": null,
+          "cohort": null,
+          "effective_from": null,
+          "effective_to": null,
+          "verification_status": "NEEDS_REVIEW",
+          "issuing_authority": "Trường Đại học Sư phạm Hà Nội",
+          "document_year": null,
+          "document_number": null,
+          "issued_on": null,
+          "revoked_at": null,
+          "superseded_by_version_id": null,
+          "form_url": null,
+          "document_id": "b04c983a980fd0ad1b8b0957eda91ecdb4dc312d7f997d51bcf3d7749b7e3c02",
+          "title": "Quy định về môn chung ngoại ngữ (6TC)",
+          "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+          "source_article_ids": [
+            "3182"
+          ],
+          "published_at": "2024-07-30T13:51:00",
+          "content_checksum": "ad3bb7ec5a3b1cd41f28db2ac907d6930f6eed69cda7c0f4c2c09ff0ca9c9a32",
+          "source_checksum": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1",
+          "markdown_path": null,
+          "original_artifact_path": "artifacts/759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1.json",
+          "conversion_status": "EXTRACTED",
+          "kind": "ARTICLE",
+          "section": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm c",
+          "page_start": null,
+          "page_end": null,
+          "parent_chunk_id": null,
+          "chapters": [],
+          "articles": [],
+          "items": [],
+          "metadata_revision_id": 458,
+          "review_evidence": {
+            "field_evidence": [
+              {
+                "basis": "SOURCE_ARTICLE_HTML",
+                "fields": [
+                  "title",
+                  "published_at"
+                ]
+              }
+            ],
+            "source_scope": {},
+            "source_urls": [
+              "https://dtdh.hnue.edu.vn/1013/3182"
+            ],
+            "relations": [],
+            "alias_published_at": {}
+          },
+          "extraction": null,
+          "chunking": {
+            "generation_id": "62f4d655ab7816f35e4fa837e7c53c26345ac30d286f25771d11bdde315cbe1a",
+            "chunker_version": "regulations-v1",
+            "active": true,
+            "config": {
+              "dataset_hashes": {
+                "hierarchy-nodes.json": "f664aef1782799ee60b4699aab4bcab12b25c47c4499ec5b4e689b38db8d96f7",
+                "image-chunks.json": "93bf0c209f7a9b530193ea99e22cac657b6b625ee448c97d6102974890ba6fcd",
+                "image-regions.json": "d01d664f7012ebcaafdc10af7861cc40d5efd3c28eaa63f6d1e3dc91ac18bf8e",
+                "line-audit.json": "0c22b1442a0f03c47116a0ae1c044c1f0af719b7ebf1ad34e6995287a34ee17f",
+                "missing-sources.json": "95fab72894424ca7a3fe038cc6e85abeb1f410dfb9ebb230b39eafbd620f4cd3",
+                "text-chunks.json": "d15b9ce238e81139159dfea3f1aefb8edcf3ff10ed75ab4b0356364453259244",
+                "units.json": "8f6782d03c49dc227e6be0add3979162be7349a9b3d7ce2e4e33443968265a3f",
+                "visual-corrections.json": "6ca75e583187f409c2c1b9f70b1ed7a35b25a6569f0d4e53dfdbc965e86a4e2c"
+              },
+              "source_sha256": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1"
+            },
+            "char_start": 2748,
+            "char_end": 3662,
+            "heading_path": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm c"
+            ],
+            "content_kind": "source_prose",
+            "embedded_links": [],
+            "table_headers": [],
+            "offset_basis": "version_markdown"
+          },
+          "reviewed_source": {
+            "node_id": "QCA3182:n0004",
+            "parent_node_id": "QCA3182:n0001",
+            "heading_path": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm c"
+            ],
+            "source_spans": [
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-2"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-4"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-6"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-8"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-10"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-12"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-14"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-18"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-20"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-22"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-24"
+              }
+            ],
+            "own_line_refs": [
+              "QCA3182:html-18",
+              "QCA3182:html-20",
+              "QCA3182:html-22",
+              "QCA3182:html-24"
+            ],
+            "context_line_refs": [
+              "QCA3182:html-2",
+              "QCA3182:html-4",
+              "QCA3182:html-6",
+              "QCA3182:html-8",
+              "QCA3182:html-10",
+              "QCA3182:html-12",
+              "QCA3182:html-14"
+            ],
+            "search_labels": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm c"
+            ],
+            "source_scope": {},
+            "text_verification_status": "PARTIAL_VISUAL_QA",
+            "heading_verification_status": "CANDIDATE_NEEDS_ANCHOR_REVIEW",
+            "footnotes": [],
+            "source_sha256": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1",
+            "source_urls": [
+              "https://dtdh.hnue.edu.vn/1013/3182"
+            ],
+            "warnings": [],
+            "relations": [],
+            "chunk_id": "QCA3182:n0004:text",
+            "source_unit_id": "QCA3182"
+          },
+          "origin_article_urls": [],
+          "retrieval_selection": {
+            "strategy": "ranked-source",
+            "search_intent": "CONTENT",
+            "candidate_parents": 32,
+            "candidate_rank": 3,
+            "link_relevance": 0,
+            "article_budget": 5,
+            "expanded_from_article": false,
+            "retrieval_ranks": {
+              "rrf_rank": 2,
+              "reranker_rank": 3
+            }
+          }
+        },
+        "navigation_links": []
+      },
+      {
+        "version_id": 338,
+        "title": "Quy định về môn chung ngoại ngữ (6TC)",
+        "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+        "chunk_id": "51fbb1d4080ce53828e95a121ff47e494ab2929078c098cd5ebb595abc93b67e",
+        "excerpt": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm b\n\n1. Đối với sinh viên toàn trường, trừ SV hệ K\n\na) SV được tự chọn học 01 trong 03 ngoại ngữ: Tiếng Anh, Tiếng Pháp, Tiếng Trung.\nMột số quy định riêng:\n- SV hệ CLC bắt buộc phải học ngoại ngữ là Tiếng Anh.\n- SV khoa Tiếng Anh tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Trung.\n- SV khoa Tiếng Pháp tự chọn 01 trong 02 ngoại ngữ: Tiếng Anh, Tiếng Trung.\n- SV bộ môn Tiếng Trung tự chọn 01 trong 02 ngoại ngữ: Tiếng Pháp, Tiếng Anh.\n\nc) Riêng môn Tiếng Anh có phân chia lớp theo trình độ A1 hoặc A2 theo Khung năng lực ngoại ngữ 6 bậc dành cho Việt Nam. Như vậy, có 04 học phần:\nTiếng Anh 1 – A1, Tiếng Anh 1 – A2, Tiếng Anh 2 – A1, Tiếng Anh 2 – A2. Nếu chọn môn chung ngoại ngữ là tiếng Anh thì SV chỉ có 02 cặp lựa chọn:\n- Lựa chọn A1: Tiếng Anh 1 – A1 (3TC) và Tiếng Anh 2 – A1 (3TC).\n- Lựa chọn A2: Tiếng Anh 1 – A2 (3TC) và Tiếng Anh 2 – A2 (3TC).\n\nb) Môn ngoại ngữ gồm 02 học phần: Ngoại ngữ 1 (3 TC) và Ngoại ngữ 2 (3 TC). Ngoại ngữ 1 là điều kiện tiên quyết của Ngoại ngữ 2. Ví dụ, Tiếng Pháp 1 là tiên quyết của Tiếng Pháp 2. Tiếng Trung 1 là tiên quyết của Tiếng Trung 2.",
+        "section": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm b",
+        "page": null,
+        "published_at": "2024-07-30T13:51:00",
+        "embedded_urls": [],
+        "retrieval_scores": {
+          "bm25": 15.394210689826096,
+          "vector": 0.5870006926655367,
+          "rrf": 0.027071520029266508,
+          "reranker": 3.546250581741333
+        },
+        "metadata": {
+          "document_type": null,
+          "scope": "UNKNOWN",
+          "program": null,
+          "cohort": null,
+          "effective_from": null,
+          "effective_to": null,
+          "verification_status": "NEEDS_REVIEW",
+          "issuing_authority": "Trường Đại học Sư phạm Hà Nội",
+          "document_year": null,
+          "document_number": null,
+          "issued_on": null,
+          "revoked_at": null,
+          "superseded_by_version_id": null,
+          "form_url": null,
+          "document_id": "b04c983a980fd0ad1b8b0957eda91ecdb4dc312d7f997d51bcf3d7749b7e3c02",
+          "title": "Quy định về môn chung ngoại ngữ (6TC)",
+          "source_url": "https://dtdh.hnue.edu.vn/1013/3182",
+          "source_article_ids": [
+            "3182"
+          ],
+          "published_at": "2024-07-30T13:51:00",
+          "content_checksum": "ad3bb7ec5a3b1cd41f28db2ac907d6930f6eed69cda7c0f4c2c09ff0ca9c9a32",
+          "source_checksum": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1",
+          "markdown_path": null,
+          "original_artifact_path": "artifacts/759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1.json",
+          "conversion_status": "EXTRACTED",
+          "kind": "ARTICLE",
+          "section": "Quy định về môn chung ngoại ngữ (6TC) > Khoản 1 > Điểm b",
+          "page_start": null,
+          "page_end": null,
+          "parent_chunk_id": null,
+          "chapters": [],
+          "articles": [],
+          "items": [],
+          "metadata_revision_id": 458,
+          "review_evidence": {
+            "field_evidence": [
+              {
+                "basis": "SOURCE_ARTICLE_HTML",
+                "fields": [
+                  "title",
+                  "published_at"
+                ]
+              }
+            ],
+            "source_scope": {},
+            "source_urls": [
+              "https://dtdh.hnue.edu.vn/1013/3182"
+            ],
+            "relations": [],
+            "alias_published_at": {}
+          },
+          "extraction": null,
+          "chunking": {
+            "generation_id": "62f4d655ab7816f35e4fa837e7c53c26345ac30d286f25771d11bdde315cbe1a",
+            "chunker_version": "regulations-v1",
+            "active": true,
+            "config": {
+              "dataset_hashes": {
+                "hierarchy-nodes.json": "f664aef1782799ee60b4699aab4bcab12b25c47c4499ec5b4e689b38db8d96f7",
+                "image-chunks.json": "93bf0c209f7a9b530193ea99e22cac657b6b625ee448c97d6102974890ba6fcd",
+                "image-regions.json": "d01d664f7012ebcaafdc10af7861cc40d5efd3c28eaa63f6d1e3dc91ac18bf8e",
+                "line-audit.json": "0c22b1442a0f03c47116a0ae1c044c1f0af719b7ebf1ad34e6995287a34ee17f",
+                "missing-sources.json": "95fab72894424ca7a3fe038cc6e85abeb1f410dfb9ebb230b39eafbd620f4cd3",
+                "text-chunks.json": "d15b9ce238e81139159dfea3f1aefb8edcf3ff10ed75ab4b0356364453259244",
+                "units.json": "8f6782d03c49dc227e6be0add3979162be7349a9b3d7ce2e4e33443968265a3f",
+                "visual-corrections.json": "6ca75e583187f409c2c1b9f70b1ed7a35b25a6569f0d4e53dfdbc965e86a4e2c"
+              },
+              "source_sha256": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1"
+            },
+            "char_start": 1603,
+            "char_end": 2746,
+            "heading_path": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm b"
+            ],
+            "content_kind": "source_prose",
+            "embedded_links": [],
+            "table_headers": [],
+            "offset_basis": "version_markdown"
+          },
+          "reviewed_source": {
+            "node_id": "QCA3182:n0003",
+            "parent_node_id": "QCA3182:n0001",
+            "heading_path": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm b"
+            ],
+            "source_spans": [
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-2"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-4"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-6"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-8"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-10"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-12"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-14"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-18"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-20"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-22"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-24"
+              },
+              {
+                "pdf_page": null,
+                "line_ref": "QCA3182:html-16"
+              }
+            ],
+            "own_line_refs": [
+              "QCA3182:html-16"
+            ],
+            "context_line_refs": [
+              "QCA3182:html-2",
+              "QCA3182:html-4",
+              "QCA3182:html-6",
+              "QCA3182:html-8",
+              "QCA3182:html-10",
+              "QCA3182:html-12",
+              "QCA3182:html-14",
+              "QCA3182:html-18",
+              "QCA3182:html-20",
+              "QCA3182:html-22",
+              "QCA3182:html-24"
+            ],
+            "search_labels": [
+              "Quy định về môn chung ngoại ngữ (6TC)",
+              "Khoản 1",
+              "Điểm b"
+            ],
+            "source_scope": {},
+            "text_verification_status": "PARTIAL_VISUAL_QA",
+            "heading_verification_status": "CANDIDATE_NEEDS_ANCHOR_REVIEW",
+            "footnotes": [],
+            "source_sha256": "759735788d015fad7c2364c3b4665a50afd0ad5d0e2ab9396690b1fd829034a1",
+            "source_urls": [
+              "https://dtdh.hnue.edu.vn/1013/3182"
+            ],
+            "warnings": [],
+            "relations": [],
+            "chunk_id": "QCA3182:n0003:text",
+            "source_unit_id": "QCA3182"
+          },
+          "origin_article_urls": [],
+          "retrieval_selection": {
+            "strategy": "ranked-source",
+            "search_intent": "CONTENT",
+            "candidate_parents": 32,
+            "candidate_rank": 4,
+            "link_relevance": 0,
+            "article_budget": 5,
+            "expanded_from_article": false,
+            "retrieval_ranks": {
+              "rrf_rank": 4,
+              "reranker_rank": 4
+            }
+          }
+        },
+        "navigation_links": []
+      },
+      {
+        "version_id": 248,
+        "title": "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy",
+        "source_url": "https://drive.google.com/file/d/1cvmMF9mB-tZYz93grkRXQTMPuwirNksO/view",
+        "chunk_id": "f7bbfaf8fab9f9fedadfe71b64e16608106a58e24664735e37890ce39868597c",
+        "excerpt": "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy > 3.. Đối với sinh viên chuyên ngành ngoại ngữ > a). Sư phạm Tiếng Anh, Ngôn ngữ Anh\n\nCỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM\nBỘ GIÁO DỤC VÀ ĐÀO TẠO\nTRƯỜNG ĐẠI HỌC SƯ PHẠM HÀ NỘI\nĐộc lập - Tự do - Hạnh phúc\nSố: 432/QyĐ-ĐHSPHN\nHà Nội, ngày 21 tháng 10 năm 2023\nQUY ĐỊNH\nvà về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra tháng thuy\nxét công nhận tốt nghiệp đại học chính quy\nCăn cứ Quyết định số 1982/QĐ-TTg ngày 18/10/2016 của Thủ tướng chính phủ tháng\nphê duyệt Khung trình độ quốc gia Việt Nam;\nCăn cứ Thông tư số 17/2021/TT-BGDĐT ngày 2216/2021 của Bộ trưởng Bộ Nha\nGiáo dục và Đào tạo quy định về Chuần chương trình đào tạo, xây dựng, thẩm định và nghiệt\nban hành chương trình đào tạo các trình độ của giáo dục đại học;\nCăn cứ Thông tư số 01/2014/TT-BGDĐT ngày 24/01/2014 của Bộ trưởng Bộ Nha\nGiáo dục và Đào tạo ban hành Khung năng lực ngoại ngữ 6 bậc dùng cho Việt Nam; Thi hiện hiện\nCăn cứ Quyết định số 3980//QĐ-ĐHSPHN ngày 21/9/2021 của Hiệu trưởng\nTrường Đại học Sư phạm Hà Nội ban hành Quy chế đào tạo trình độ đại học hệ chính thuy nha\nquy theo hệ thống tín chỉ của Trường Đại học Sư phạm Hà Nội;\nTrường Đại học Sư phạm Hà Nội quy định về môn ngoại ngữ trong chương trình thu tri\nđào tạo và chuẩn ngoại ngữ đầu ra (có chứng chi) để xét công nhận tốt nghiệp đại học trinh thuy nhi\nchính quy như sau:\n\n3. Đối với sinh viên chuyên ngữ, bên cạnh ngoại ngữ chính\n(ngoại ngữ 1) được đào tạo chuyên sâu, Nhà trường tổ chức cho sinh viên đăng kí\nngoại ngữ phụ (ngoại ngữ 2) trong Học kì đầu tiên của khóa nhập học.\n\nQuy định về môn ngoại ngữ và chuẩn ngoại ngữ đầu ra kể trên áp dụng cho sinh thuy nha\nviên từ Khóa 73 trở về sau, Đối với sinh viên từ Khóa 72 trở về trước, Nhà trường áp\ndụng các quy định trước đây./.\n\nTha Va) Sinh viên các ngành Sư phạm Tiếng Anh, Ngôn ngữ Anh đăng kí ngoại ngữ 2: 2: 1: 2: 19 1992\nTiếng Nga, Tiếng Pháp hoặc Tiếng Trung Quốc và phải hoàn thành môn chung ngoại ngữ nha nhiện\n(06 tín chi) đúng với ngoại ngữ 2 đã đăng kí, Sinh viên phải đáp ứng chuẩn đầu ra về\nnăng lực Tiếng Anh tương đương bậc 5/6 và năng lực ngoại ngữ 2 tương đương bậc\n3366 theo Khung năng lực ngoại ngữ 6 bậc dùng cho Việt Nam. Thuy",
+        "section": "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy > 3.. Đối với sinh viên chuyên ngành ngoại ngữ > a). Sư phạm Tiếng Anh, Ngôn ngữ Anh",
+        "page": 2,
+        "published_at": null,
+        "embedded_urls": [],
+        "retrieval_scores": {
+          "bm25": 16.264399730596374,
+          "vector": 0.5401170527865269,
+          "rrf": 0.022817460317460316,
+          "reranker": -0.23633122444152832
+        },
+        "metadata": {
+          "document_type": null,
+          "scope": "UNKNOWN",
+          "program": null,
+          "cohort": null,
+          "effective_from": null,
+          "effective_to": null,
+          "verification_status": "NEEDS_REVIEW",
+          "issuing_authority": "Trường Đại học Sư phạm Hà Nội",
+          "document_year": null,
+          "document_number": "432/QyĐ-ĐHSPHN",
+          "issued_on": "2023-10-26",
+          "revoked_at": null,
+          "superseded_by_version_id": null,
+          "form_url": null,
+          "document_id": "0144e20e20394ee2ab96789e56592569e4c7e76057d12237165d284454e9de07",
+          "title": "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy",
+          "source_url": "https://drive.google.com/file/d/1cvmMF9mB-tZYz93grkRXQTMPuwirNksO/view",
+          "source_article_ids": [
+            "3169"
+          ],
+          "published_at": null,
+          "content_checksum": "8b6f3455bea0561e9693b4efbe7c828446c576b0b10048cb329db6ed5ab4eb05",
+          "source_checksum": "536b049c7525a202cb7bde5d06f4314a2426eaf3b35c28f3e2ce414d4f2d0a31",
+          "markdown_path": null,
+          "original_artifact_path": "artifacts/536b049c7525a202cb7bde5d06f4314a2426eaf3b35c28f3e2ce414d4f2d0a31.pdf",
+          "conversion_status": "EXTRACTED",
+          "kind": "ATTACHMENT",
+          "section": "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy > 3.. Đối với sinh viên chuyên ngành ngoại ngữ > a). Sư phạm Tiếng Anh, Ngôn ngữ Anh",
+          "page_start": 2,
+          "page_end": 2,
+          "parent_chunk_id": null,
+          "chapters": [],
+          "articles": [],
+          "items": [],
+          "metadata_revision_id": 260,
+          "review_evidence": [
+            {
+              "field": "title",
+              "value": "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy",
+              "pdf_pages": [
+                1
+              ],
+              "basis": "Visually read printed title",
+              "quote": null,
+              "source_evidence": {
+                "value": "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy",
+                "source_pages": [
+                  1
+                ],
+                "basis": "Visually read printed title",
+                "confidence": "source_observed"
+              }
+            },
+            {
+              "field": "issuer",
+              "value": "Trường Đại học Sư phạm Hà Nội",
+              "pdf_pages": [
+                1
+              ],
+              "basis": "Printed issuing header",
+              "quote": null,
+              "source_evidence": {
+                "value": "Trường Đại học Sư phạm Hà Nội",
+                "source_pages": [
+                  1
+                ],
+                "basis": "Printed issuing header",
+                "confidence": "source_observed"
+              }
+            },
+            {
+              "field": "document_number",
+              "value": "432/QyĐ-ĐHSPHN",
+              "pdf_pages": [
+                1
+              ],
+              "basis": "Handwritten 432 plus printed suffix",
+              "quote": null,
+              "source_evidence": {
+                "value": "432/QyĐ-ĐHSPHN",
+                "source_pages": [
+                  1
+                ],
+                "basis": "Handwritten 432 plus printed suffix",
+                "confidence": "source_observed"
+              }
+            },
+            {
+              "field": "issued_on",
+              "value": "2023-10-26",
+              "pdf_pages": [
+                1
+              ],
+              "basis": "Handwritten day 26; printed October 2023",
+              "quote": null,
+              "source_evidence": {
+                "value": "2023-10-26",
+                "source_pages": [
+                  1
+                ],
+                "basis": "Handwritten day 26; printed October 2023",
+                "confidence": "source_observed"
+              }
+            },
+            {
+              "field": "signatory",
+              "value": "PGS.TS. Nguyễn Đức Sơn - KT. Hiệu trưởng, Phó Hiệu trưởng",
+              "pdf_pages": [
+                2
+              ],
+              "basis": "Printed signature block",
+              "quote": null,
+              "source_evidence": {
+                "value": "PGS.TS. Nguyễn Đức Sơn - KT. Hiệu trưởng, Phó Hiệu trưởng",
+                "source_pages": [
+                  2
+                ],
+                "basis": "Printed signature block",
+                "confidence": "source_observed"
+              }
+            },
+            {
+              "field": "scope",
+              "value": {
+                "text": "Môn ngoại ngữ và chuẩn ngoại ngữ đầu ra của sinh viên đại học chính quy; chia nhóm ngành bắt buộc tiếng Anh, ngành không chuyên ngoại ngữ và ngành chuyên ngoại ngữ. Đoạn cuối ghi áp dụng từ Khóa 73 trở về sau; Khóa 72 trở về trước áp dụng quy định trước đây.",
+                "source_conditions": null
+              },
+              "pdf_pages": [
+                1,
+                2
+              ],
+              "basis": "source_observed",
+              "quote": null,
+              "source_evidence": {
+                "value": "Môn ngoại ngữ và chuẩn ngoại ngữ đầu ra của sinh viên đại học chính quy; chia nhóm ngành bắt buộc tiếng Anh, ngành không chuyên ngoại ngữ và ngành chuyên ngoại ngữ. Đoạn cuối ghi áp dụng từ Khóa 73 trở về sau; Khóa 72 trở về trước áp dụng quy định trước đây.",
+                "source_pages": [
+                  1,
+                  2
+                ],
+                "confidence": "source_observed"
+              }
+            }
+          ],
+          "extraction": null,
+          "chunking": {
+            "generation_id": "1ad3c49db8e6ab8f4d17c633c878a974f0728fc79f3c7781dd453b4ecb6db03a",
+            "chunker_version": "vietocr-reviewed-v3",
+            "active": true,
+            "config": {
+              "dataset_hashes": {
+                "hierarchy-nodes.json": "643f6a9f3c4290181161c1648014070a32193392d36cd77f890255c5b6907701",
+                "line-audit.json": "27606d15326fa078c1531090116933160b49806bb60b76b735af295a1674469d",
+                "table-chunks.json": "534094db5af5d3c3b6298dec55d7e03b0fdec9aaffaa91f504cc05353ffe89a9",
+                "text-chunks.json": "29355303efaab807ed339f3a7e74fb24bc53159e4485469ba20374539c0e0d55"
+              },
+              "source_pdf_sha256": "536b049c7525a202cb7bde5d06f4314a2426eaf3b35c28f3e2ce414d4f2d0a31"
+            },
+            "char_start": 13470,
+            "char_end": 15751,
+            "heading_path": [
+              "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy",
+              "3.. Đối với sinh viên chuyên ngành ngoại ngữ",
+              "a). Sư phạm Tiếng Anh, Ngôn ngữ Anh"
+            ],
+            "content_kind": "source_prose",
+            "embedded_links": [],
+            "table_headers": [],
+            "offset_basis": "version_markdown"
+          },
+          "reviewed_source": {
+            "chunk_id": "08:section-3/point-a:text",
+            "node_id": "08:section-3/point-a",
+            "parent_node_id": "08:section-3",
+            "document_id": "08",
+            "content_kind": "source_prose",
+            "title": "a). Sư phạm Tiếng Anh, Ngôn ngữ Anh",
+            "heading_path": [
+              "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy",
+              "3.. Đối với sinh viên chuyên ngành ngoại ngữ",
+              "a). Sư phạm Tiếng Anh, Ngôn ngữ Anh"
+            ],
+            "text": "Tha Va) Sinh viên các ngành Sư phạm Tiếng Anh, Ngôn ngữ Anh đăng kí ngoại ngữ 2: 2: 1: 2: 19 1992\nTiếng Nga, Tiếng Pháp hoặc Tiếng Trung Quốc và phải hoàn thành môn chung ngoại ngữ nha nhiện\n(06 tín chi) đúng với ngoại ngữ 2 đã đăng kí, Sinh viên phải đáp ứng chuẩn đầu ra về\nnăng lực Tiếng Anh tương đương bậc 5/6 và năng lực ngoại ngữ 2 tương đương bậc\n3366 theo Khung năng lực ngoại ngữ 6 bậc dùng cho Việt Nam. Thuy",
+            "ancestor_context": [
+              {
+                "node_id": "08:root",
+                "title": "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy",
+                "text": "CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM\nBỘ GIÁO DỤC VÀ ĐÀO TẠO\nTRƯỜNG ĐẠI HỌC SƯ PHẠM HÀ NỘI\nĐộc lập - Tự do - Hạnh phúc\nSố: 432/QyĐ-ĐHSPHN\nHà Nội, ngày 21 tháng 10 năm 2023\nQUY ĐỊNH\nvà về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra tháng thuy\nxét công nhận tốt nghiệp đại học chính quy\nCăn cứ Quyết định số 1982/QĐ-TTg ngày 18/10/2016 của Thủ tướng chính phủ tháng\nphê duyệt Khung trình độ quốc gia Việt Nam;\nCăn cứ Thông tư số 17/2021/TT-BGDĐT ngày 2216/2021 của Bộ trưởng Bộ Nha\nGiáo dục và Đào tạo quy định về Chuần chương trình đào tạo, xây dựng, thẩm định và nghiệt\nban hành chương trình đào tạo các trình độ của giáo dục đại học;\nCăn cứ Thông tư số 01/2014/TT-BGDĐT ngày 24/01/2014 của Bộ trưởng Bộ Nha\nGiáo dục và Đào tạo ban hành Khung năng lực ngoại ngữ 6 bậc dùng cho Việt Nam; Thi hiện hiện\nCăn cứ Quyết định số 3980//QĐ-ĐHSPHN ngày 21/9/2021 của Hiệu trưởng\nTrường Đại học Sư phạm Hà Nội ban hành Quy chế đào tạo trình độ đại học hệ chính thuy nha\nquy theo hệ thống tín chỉ của Trường Đại học Sư phạm Hà Nội;\nTrường Đại học Sư phạm Hà Nội quy định về môn ngoại ngữ trong chương trình thu tri\nđào tạo và chuẩn ngoại ngữ đầu ra (có chứng chi) để xét công nhận tốt nghiệp đại học trinh thuy nhi\nchính quy như sau:"
+              },
+              {
+                "node_id": "08:section-3",
+                "title": "3.. Đối với sinh viên chuyên ngành ngoại ngữ",
+                "text": "3. Đối với sinh viên chuyên ngữ, bên cạnh ngoại ngữ chính\n(ngoại ngữ 1) được đào tạo chuyên sâu, Nhà trường tổ chức cho sinh viên đăng kí\nngoại ngữ phụ (ngoại ngữ 2) trong Học kì đầu tiên của khóa nhập học."
+              }
+            ],
+            "source_spans": [
+              {
+                "line_ref": "08-p002:31",
+                "pdf_page": 2,
+                "bbox": [
+                  339.0,
+                  851.0,
+                  1452.0,
+                  886.0
+                ],
+                "normalized_image_sha256": "c1c0bff1c29b320d03ff2ffa9462725df4e443adce20fe438e5b68794b0c9df1"
+              },
+              {
+                "line_ref": "08-p002:30",
+                "pdf_page": 2,
+                "bbox": [
+                  266.0,
+                  889.0,
+                  1456.0,
+                  929.0
+                ],
+                "normalized_image_sha256": "c1c0bff1c29b320d03ff2ffa9462725df4e443adce20fe438e5b68794b0c9df1"
+              },
+              {
+                "line_ref": "08-p002:29",
+                "pdf_page": 2,
+                "bbox": [
+                  263.0,
+                  925.0,
+                  1458.0,
+                  970.0
+                ],
+                "normalized_image_sha256": "c1c0bff1c29b320d03ff2ffa9462725df4e443adce20fe438e5b68794b0c9df1"
+              },
+              {
+                "line_ref": "08-p002:28",
+                "pdf_page": 2,
+                "bbox": [
+                  265.0,
+                  968.0,
+                  1455.0,
+                  1006.0
+                ],
+                "normalized_image_sha256": "c1c0bff1c29b320d03ff2ffa9462725df4e443adce20fe438e5b68794b0c9df1"
+              },
+              {
+                "line_ref": "08-p002:27",
+                "pdf_page": 2,
+                "bbox": [
+                  268.0,
+                  1009.0,
+                  1117.0,
+                  1044.0
+                ],
+                "normalized_image_sha256": "c1c0bff1c29b320d03ff2ffa9462725df4e443adce20fe438e5b68794b0c9df1"
+              }
+            ],
+            "title_basis": "REVIEWED_SOURCE_OUTLINE",
+            "source_label": "a)",
+            "source_path": "/data/source/Sinh viên - Văn bản-20261002T093515Z-1-001/Sinh viên - Văn bản/432_QyĐ_ĐHSPHN_26_10_2023_Quy định về môn ngoại ngữ và chuẩn ngoại ngữ đối với sinh viên đại học chính quy.pdf",
+            "official_source_provenance": {
+              "exact_sha256_match": true,
+              "source_urls": [
+                "https://drive.google.com/file/d/1cvmMF9mB-tZYz93grkRXQTMPuwirNksO/view"
+              ],
+              "download_urls": [
+                "https://drive.usercontent.google.com/download?id=1cvmMF9mB-tZYz93grkRXQTMPuwirNksO&export=download"
+              ],
+              "official_publication_urls": [
+                "https://dtdh.hnue.edu.vn/1018/3169",
+                "https://dtdh.hnue.edu.vn/1013/3232"
+              ],
+              "url_current_status": "NOT_CHECKED",
+              "evidence_file": "/data/outputs/document-review-17/provenance-exact-matches.json",
+              "evidence_record_id": "08",
+              "match_status": "EXACT_BYTES_MATCH"
+            },
+            "document_metadata": {
+              "title": "Quy định về môn ngoại ngữ trong chương trình đào tạo và chuẩn ngoại ngữ đầu ra xét công nhận tốt nghiệp đại học chính quy",
+              "attached_title": null,
+              "document_number": "432/QyĐ-ĐHSPHN",
+              "issuer": "Trường Đại học Sư phạm Hà Nội",
+              "issued_on": "2023-10-26",
+              "scope": {
+                "text": "Môn ngoại ngữ và chuẩn ngoại ngữ đầu ra của sinh viên đại học chính quy; chia nhóm ngành bắt buộc tiếng Anh, ngành không chuyên ngoại ngữ và ngành chuyên ngoại ngữ. Đoạn cuối ghi áp dụng từ Khóa 73 trở về sau; Khóa 72 trở về trước áp dụng quy định trước đây.",
+                "source_conditions": null
+              },
+              "effective_from_stated": null,
+              "declared_effective_clause": null,
+              "published_at": null
+            },
+            "source_sha256": "536b049c7525a202cb7bde5d06f4314a2426eaf3b35c28f3e2ce414d4f2d0a31",
+            "current_validity": "UNKNOWN",
+            "text_verification_status": "PARTIAL_VISUAL_QA",
+            "required_context_node_ids": [
+              "08:scope-condition"
+            ],
+            "required_context": [
+              {
+                "node_id": "08:scope-condition",
+                "text": "Quy định về môn ngoại ngữ và chuẩn ngoại ngữ đầu ra kể trên áp dụng cho sinh thuy nha\nviên từ Khóa 73 trở về sau, Đối với sinh viên từ Khóa 72 trở về trước, Nhà trường áp\ndụng các quy định trước đây./.",
+                "source_spans": [
+                  {
+                    "line_ref": "08-p002:13",
+                    "pdf_page": 2,
+                    "bbox": [
+                      342.0,
+                      1478.0,
+                      1458.0,
+                      1519.0
+                    ],
+                    "normalized_image_sha256": "c1c0bff1c29b320d03ff2ffa9462725df4e443adce20fe438e5b68794b0c9df1"
+                  },
+                  {
+                    "line_ref": "08-p002:12",
+                    "pdf_page": 2,
+                    "bbox": [
+                      268.0,
+                      1519.0,
+                      1458.0,
+                      1557.0
+                    ],
+                    "normalized_image_sha256": "c1c0bff1c29b320d03ff2ffa9462725df4e443adce20fe438e5b68794b0c9df1"
+                  },
+                  {
+                    "line_ref": "08-p002:11",
+                    "pdf_page": 2,
+                    "bbox": [
+                      264.0,
+                      1554.0,
+                      731.0,
+                      1611.0
+                    ],
+                    "normalized_image_sha256": "c1c0bff1c29b320d03ff2ffa9462725df4e443adce20fe438e5b68794b0c9df1"
+                  }
+                ]
+              }
+            ]
+          },
+          "origin_article_urls": [
+            "https://dtdh.hnue.edu.vn/1018/3169"
+          ],
+          "retrieval_selection": {
+            "strategy": "ranked-source",
+            "search_intent": "CONTENT",
+            "candidate_parents": 32,
+            "candidate_rank": 5,
+            "link_relevance": 0,
+            "article_budget": 5,
+            "expanded_from_article": false,
+            "retrieval_ranks": {
+              "rrf_rank": 9,
+              "reranker_rank": 5
+            }
+          }
+        },
+        "navigation_links": []
+      }
+    ],
+    "reference_mode": "HYBRID"
+  },
+  "error": null,
+  "duration_ms": 9861.321
+}

@@ -1,0 +1,173 @@
+services:
+  advisor:
+    image: hnue-academic-advisor:local
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    build:
+      context: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://hnue_app@postgres:5432/hnue
+      DATABASE_PASSWORD_FILE: /run/secrets/postgres_app_password
+      KNOWLEDGE_DATABASE_URL: postgresql://hnue_rag@postgres:5432/hnue
+      KNOWLEDGE_DATABASE_PASSWORD_FILE: /run/secrets/postgres_rag_password
+      CORS_ORIGINS: http://localhost:8000
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GOOGLE_GENAI_USE_VERTEXAI: ${GOOGLE_GENAI_USE_VERTEXAI:-false}
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+      GOOGLE_CLOUD_LOCATION: ${GOOGLE_CLOUD_LOCATION:-global}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-medium}
+      GEMINI_PRICE_INPUT_PER_MILLION: ${GEMINI_PRICE_INPUT_PER_MILLION:-}
+      GEMINI_PRICE_OUTPUT_PER_MILLION: ${GEMINI_PRICE_OUTPUT_PER_MILLION:-}
+      CHAT_TURN_LIMIT: ${CHAT_TURN_LIMIT:-50}
+      CHAT_QUOTA_WINDOW_HOURS: ${CHAT_QUOTA_WINDOW_HOURS:-24}
+      CHAT_TURN_LIMIT_EXTERNAL: ${CHAT_TURN_LIMIT_EXTERNAL:-5}
+      GEMINI_TOOL_TIMEOUT_SECONDS: ${GEMINI_TOOL_TIMEOUT_SECONDS:-120}
+      GEMINI_FINAL_TIMEOUT_SECONDS: ${GEMINI_FINAL_TIMEOUT_SECONDS:-60}
+      GEMINI_ROUTING_MODEL: ${GEMINI_ROUTING_MODEL:-gemini-3.1-flash-lite}
+      GEMINI_ROUTING_TIMEOUT_SECONDS: ${GEMINI_ROUTING_TIMEOUT_SECONDS:-15}
+      DIALOGUE_ROUTER_PROVIDER: ${DIALOGUE_ROUTER_PROVIDER:-gemini}
+      LOCAL_ROUTER_URL: ${LOCAL_ROUTER_URL:-http://127.0.0.1:18749}
+      LOCAL_ROUTER_MODEL: ${LOCAL_ROUTER_MODEL:-hnue-router-qwen8b-epoch2}
+      LOCAL_ROUTER_CONTRACT: ${LOCAL_ROUTER_CONTRACT:-v2}
+      LOCAL_ROUTER_TIMEOUT_SECONDS: ${LOCAL_ROUTER_TIMEOUT_SECONDS:-15}
+      LOCAL_ROUTER_TOKEN_FILE: ${LOCAL_ROUTER_TOKEN_FILE:-}
+      LOCAL_ROUTER_FALLBACK_TIMEOUT_SECONDS: ${LOCAL_ROUTER_FALLBACK_TIMEOUT_SECONDS:-30}
+      GEMINI_DAILY_BUDGET_USD: ${GEMINI_DAILY_BUDGET_USD:-}
+      APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-}
+      APP_SESSION_HOURS: ${APP_SESSION_HOURS:-12}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      HNUE_USERNAME: ${HNUE_USERNAME:-}
+      HNUE_PASSWORD_FILE: /run/secrets/hnue_password
+      DTDH_USERNAME: ${DTDH_USERNAME:-}
+      DTDH_PASSWORD: ${DTDH_PASSWORD:-}
+      DTDH_API_KEY_FILE: /run/secrets/dtdh_api_key
+      DTDH_CLIENT_ID: ${DTDH_CLIENT_ID:-tmu}
+      NOTICE_LOOKBACK_DAYS: ${NOTICE_LOOKBACK_DAYS:-30}
+      NOTICE_CRAWL_INTERVAL_MINUTES: ${NOTICE_CRAWL_INTERVAL_MINUTES:-1440}
+      NOTICE_SEND_ON_INITIAL_SYNC: ${NOTICE_SEND_ON_INITIAL_SYNC:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+    secrets:
+      - postgres_app_password
+      - postgres_rag_password
+      - hnue_password
+      - dtdh_api_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - advisor-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 8
+      start_period: 15s
+
+  notice-worker:
+    image: hnue-academic-advisor:local
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    build:
+      context: .
+    command: ["python", "-m", "app.workers.notice_worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://hnue_app@postgres:5432/hnue
+      DATABASE_PASSWORD_FILE: /run/secrets/postgres_app_password
+      HNUE_USERNAME: ${HNUE_USERNAME:-}
+      HNUE_PASSWORD_FILE: /run/secrets/hnue_password
+      DTDH_USERNAME: ${DTDH_USERNAME:-}
+      DTDH_PASSWORD: ${DTDH_PASSWORD:-}
+      DTDH_API_KEY_FILE: /run/secrets/dtdh_api_key
+      DTDH_CLIENT_ID: ${DTDH_CLIENT_ID:-tmu}
+      NOTICE_LOOKBACK_DAYS: ${NOTICE_LOOKBACK_DAYS:-30}
+      NOTICE_CRAWL_INTERVAL_MINUTES: ${NOTICE_CRAWL_INTERVAL_MINUTES:-1440}
+      NOTICE_SEND_ON_INITIAL_SYNC: ${NOTICE_SEND_ON_INITIAL_SYNC:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+    secrets:
+      - postgres_app_password
+      - hnue_password
+      - dtdh_api_key
+    volumes:
+      - advisor-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      advisor:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    environment:
+      POSTGRES_DB: hnue
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+      POSTGRES_INITDB_ARGS: --locale=C.UTF-8
+    secrets:
+      - postgres_admin_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=50"]
+    mem_limit: 512m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hnue"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  advisor-data:
+  postgres-data:
+
+secrets:
+  hnue_password:
+    file: ./data/secrets/hnue_password
+  dtdh_api_key:
+    file: ./data/secrets/dtdh_api_key
+  postgres_admin_password:
+    file: ./data/postgres/admin-password
+  postgres_app_password:
+    file: ./data/postgres/app-password
+  postgres_rag_password:
+    file: ./data/postgres/rag-password
