@@ -4362,6 +4362,10 @@ body:has(.landing-page) {
 
 /* Readable on the dark theme */
 .advisor-ui .stats-toolbar button.active { border-color: var(--text-primary); background: var(--text-primary); color: var(--bg-app); }
+.advisor-ui .auth-submit { color: var(--chat-send-text); }
+.advisor-ui .profile-consent-actions button:first-child { border-color: var(--chat-send); background: var(--chat-send); color: var(--chat-send-text); }
+.advisor-ui .profile-hero, .advisor-ui .profile-hero h3, .advisor-ui .profile-hero p, .advisor-ui .profile-hero small { color: var(--text-primary); }
+.advisor-ui .profile-hero > span:first-child { background: var(--chat-send); color: var(--chat-send-text); }
 .advisor-ui .week-grid article { border-color: var(--border-default); }
 .advisor-ui .week-grid article time { color: #81cbb6; }
 .advisor-ui .week-grid article h4 { color: var(--text-primary); }
@@ -4377,7 +4381,6 @@ body:has(.landing-page) {
 :root[data-theme="dark"] .schedule-overview > span,
 :root[data-theme="dark"] .search-hit-count,
 :root[data-theme="dark"] .section-intro > span,
-:root[data-theme="dark"] .sidebar-account-avatar,
 :root[data-theme="dark"] .suggestion-icon,
 :root[data-theme="dark"] .topbar-title > span,
 :root[data-theme="dark"] .welcome button:hover,
