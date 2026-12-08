@@ -20,9 +20,9 @@ services:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
     environment:
       DATABASE_URL: postgresql+psycopg://hnue_app@postgres:5432/hnue
-      DATABASE_PASSWORD_FILE: /run/secrets/postgres_app_password
+      DATABASE_PASSWORD_FILE: /run/hnue-shared/postgres_app_password
       KNOWLEDGE_DATABASE_URL: postgresql://hnue_rag@postgres:5432/hnue
-      KNOWLEDGE_DATABASE_PASSWORD_FILE: /run/secrets/postgres_rag_password
+      KNOWLEDGE_DATABASE_PASSWORD_FILE: /run/hnue-rag/postgres_rag_password
       CORS_ORIGINS: http://localhost:8000
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       GOOGLE_GENAI_USE_VERTEXAI: ${GOOGLE_GENAI_USE_VERTEXAI:-false}
@@ -52,10 +52,10 @@ services:
       APP_SESSION_HOURS: ${APP_SESSION_HOURS:-12}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       HNUE_USERNAME: ${HNUE_USERNAME:-}
-      HNUE_PASSWORD_FILE: /run/secrets/hnue_password
+      HNUE_PASSWORD_FILE: /run/hnue-shared/hnue_password
       DTDH_USERNAME: ${DTDH_USERNAME:-}
       DTDH_PASSWORD: ${DTDH_PASSWORD:-}
-      DTDH_API_KEY_FILE: /run/secrets/dtdh_api_key
+      DTDH_API_KEY_FILE: /run/hnue-shared/dtdh_api_key
       DTDH_CLIENT_ID: ${DTDH_CLIENT_ID:-tmu}
       NOTICE_LOOKBACK_DAYS: ${NOTICE_LOOKBACK_DAYS:-30}
       NOTICE_CRAWL_INTERVAL_MINUTES: ${NOTICE_CRAWL_INTERVAL_MINUTES:-1440}
@@ -67,16 +67,15 @@ services:
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_SSL: ${SMTP_SSL:-false}
-    secrets:
-      - postgres_app_password
-      - postgres_rag_password
-      - hnue_password
-      - dtdh_api_key
     depends_on:
+      prepare-secrets:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     volumes:
       - advisor-data:/data
+      - service-secrets:/run/hnue-shared:ro
+      - rag-secrets:/run/hnue-rag:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
@@ -105,12 +104,12 @@ services:
     command: ["python", "-m", "app.workers.notice_worker"]
     environment:
       DATABASE_URL: postgresql+psycopg://hnue_app@postgres:5432/hnue
-      DATABASE_PASSWORD_FILE: /run/secrets/postgres_app_password
+      DATABASE_PASSWORD_FILE: /run/hnue-shared/postgres_app_password
       HNUE_USERNAME: ${HNUE_USERNAME:-}
-      HNUE_PASSWORD_FILE: /run/secrets/hnue_password
+      HNUE_PASSWORD_FILE: /run/hnue-shared/hnue_password
       DTDH_USERNAME: ${DTDH_USERNAME:-}
       DTDH_PASSWORD: ${DTDH_PASSWORD:-}
-      DTDH_API_KEY_FILE: /run/secrets/dtdh_api_key
+      DTDH_API_KEY_FILE: /run/hnue-shared/dtdh_api_key
       DTDH_CLIENT_ID: ${DTDH_CLIENT_ID:-tmu}
       NOTICE_LOOKBACK_DAYS: ${NOTICE_LOOKBACK_DAYS:-30}
       NOTICE_CRAWL_INTERVAL_MINUTES: ${NOTICE_CRAWL_INTERVAL_MINUTES:-1440}
@@ -122,18 +121,44 @@ services:
       SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_SSL: ${SMTP_SSL:-false}
-    secrets:
-      - postgres_app_password
-      - hnue_password
-      - dtdh_api_key
     volumes:
       - advisor-data:/data
+      - service-secrets:/run/hnue-shared:ro
     depends_on:
+      prepare-secrets:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       advisor:
         condition: service_healthy
     restart: unless-stopped
+
+  prepare-secrets:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        copy_secret() {
+          install -o 1000 -g 1000 -m 0400 "/run/secrets/$$1" "$$2/$$1.new"
+          mv -f "$$2/$$1.new" "$$2/$$1"
+        }
+        for name in postgres_app_password hnue_password dtdh_api_key; do
+          copy_secret "$$name" /shared
+        done
+        copy_secret postgres_rag_password /rag
+    secrets:
+      - postgres_app_password
+      - postgres_rag_password
+      - hnue_password
+      - dtdh_api_key
+    volumes:
+      - service-secrets:/shared
+      - rag-secrets:/rag
 
   postgres:
     image: pgvector/pgvector:0.8.7-pg17-bookworm
@@ -157,6 +182,8 @@ services:
       retries: 12
 
 volumes:
+  service-secrets:
+  rag-secrets:
   advisor-data:
   postgres-data:
 
