@@ -10,15 +10,11 @@ chmod 700 data/postgres
 for name in admin-password app-password rag-password; do
   [ -s "data/postgres/$name" ] || openssl rand -hex 32 >"data/postgres/$name"
 done
+chmod 600 data/postgres/{admin,app,rag}-password
 if [ ! -f .env ]; then
   printf 'APP_ADMIN_USERNAME=admin\nAPP_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 12)" >.env
 fi
 bash scripts/init_app_secrets.sh
-# The containers run as uid 1000 and read these files through bind mounts.
-if [ "$(id -u)" != "1000" ]; then
-  chmod 755 data data/postgres data/secrets
-  chmod 644 data/postgres/app-password data/postgres/rag-password data/secrets/*
-fi
 
 docker compose up -d --wait postgres
 app_password="$(cat data/postgres/app-password)"
